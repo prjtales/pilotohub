@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { loginAction } from '@/app/actions';
+import { authConfigAction, loginAction } from '@/app/actions';
 import { Button, Field, GlassCard, Input, Kicker, Notice } from '@/components/ui';
 import { Icon } from '@/components/ui/icons';
 
@@ -14,6 +14,15 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [blockedFor, setBlockedFor] = useState(0);
+
+  const [cfg, setCfg] = useState<{ ssoEnabled: boolean; ownerLocalLogin: boolean; signup: boolean; portalUrl: string | null } | null>(null);
+
+  useEffect(() => {
+    authConfigAction().then(setCfg);
+    const erro = new URLSearchParams(window.location.search).get('erro');
+    if (erro === 'conta') setError('Sua conta ainda não foi liberada neste app. Contrate o PilotoHub pelo SynteraHub.');
+    else if (erro) setError('Não foi possível entrar pelo SynteraHub. Tente novamente.');
+  }, []);
 
   useEffect(() => {
     if (blockedFor <= 0) return;
@@ -43,13 +52,24 @@ export default function LoginPage() {
         <Kicker>Entrar</Kicker>
         <h1 className="mb-1 text-[28px] leading-tight tracking-[-0.025em]">Saiba quanto <span style={{ color: 'var(--accent)' }}>sobra</span> de verdade.</h1>
         <p className="mb-5 text-sm">Ganhos, custos do carro e o veredito de cada corrida.</p>
+        {cfg?.ssoEnabled && (
+          <>
+            <a href="/sso/start" className="mb-1 flex min-h-11 w-full items-center justify-center rounded-full bg-[var(--accent)] px-5 text-sm font-medium text-white transition-opacity hover:opacity-90">Entrar com SynteraHub</a>
+            <p className="mb-4 text-center text-xs text-[var(--text-muted)]">Titular da conta: use o mesmo acesso do SynteraHub.</p>
+            <div className="mb-4 flex items-center gap-3 text-xs text-[var(--text-muted)]"><span className="h-px flex-1 bg-[var(--border)]" />{cfg.ownerLocalLogin ? 'ou e-mail e senha' : 'usuário da empresa'}<span className="h-px flex-1 bg-[var(--border)]" /></div>
+          </>
+        )}
         <form onSubmit={submit} className="space-y-4">
           <Field label="E-mail"><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
           <Field label="Senha"><Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
           {error && <Notice tone="danger">{error}{blockedFor > 0 && ` Tente novamente em ${blockedFor}s.`}</Notice>}
           <Button type="submit" disabled={busy || blockedFor > 0} className="w-full">{blockedFor > 0 ? `Aguarde ${blockedFor}s` : busy ? 'Entrando…' : 'Entrar'}</Button>
         </form>
-        <p className="mt-5 text-center text-sm">Ainda não tem conta? <Link href="/cadastro" className="text-[var(--accent)] underline">Criar conta grátis</Link></p>
+        {cfg?.signup ? (
+          <p className="mt-5 text-center text-sm">Ainda não tem conta? <Link href="/cadastro" className="text-[var(--accent)] underline">Criar conta (dev)</Link></p>
+        ) : cfg?.portalUrl ? (
+          <p className="mt-5 text-center text-sm">Ainda não é cliente? <a href={cfg.portalUrl} className="text-[var(--accent)] underline">Contratar pelo SynteraHub</a></p>
+        ) : null}
       </GlassCard>
     </main>
   );

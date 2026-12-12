@@ -52,6 +52,7 @@ export async function accountRoutes(app: FastifyInstance) {
 
   // Assinatura: status -> planos -> (selo no front) -> dados da conta
   app.get('/subscription', auth, async (req) => {
+    if (req.user.role !== 'OWNER') throw new AppError(403, 'FORBIDDEN', 'Apenas o titular da conta vê a assinatura.');
     const tenant = await prisma.tenant.findUnique({ where: { id: req.user.tenantId } });
     if (!tenant) throw new AppError(404, 'NOT_FOUND');
     const access = await getAccess(tenant.id);

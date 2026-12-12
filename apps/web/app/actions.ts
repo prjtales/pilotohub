@@ -62,10 +62,24 @@ export async function loginAction(email: string, password: string): Promise<ApiR
   return { status: r.status, data: r.status === 200 ? {} : r.data };
 }
 
-export async function registerAction(input: { name: string; email: string; password: string; cpf?: string; phone?: string }): Promise<ApiResult> {
+export async function registerAction(input: { name: string; email: string; password: string; cpf?: string; phone?: string; accountType?: string }): Promise<ApiResult> {
   const r = await request('POST', '/auth/register', input);
   if (r.status === 201) await setUserCookie((r.data as { token: string }).token);
   return { status: r.status, data: r.status === 201 ? {} : r.data };
+}
+
+export async function authConfigAction(): Promise<{ ssoEnabled: boolean; ownerLocalLogin: boolean; signup: boolean; portalUrl: string | null }> {
+  const r = await request('GET', '/auth/config', undefined);
+  return r.status === 200
+    ? (r.data as never)
+    : { ssoEnabled: false, ownerLocalLogin: true, signup: false, portalUrl: null };
+}
+
+/** Conclui o SSO: troca o code do Hub por sessão do PilotoHub (cookie httpOnly). */
+export async function ssoExchangeAction(code: string, codeVerifier: string, redirectUri: string): Promise<ApiResult> {
+  const r = await request('POST', '/auth/sso/exchange', { code, codeVerifier, redirectUri });
+  if (r.status === 200) await setUserCookie((r.data as { token: string }).token);
+  return { status: r.status, data: r.status === 200 ? {} : r.data };
 }
 
 export async function logoutAction() {

@@ -19,6 +19,10 @@ const envSchema = z.object({
   HUB_API_KEY: z.string().optional().default(''),
   HUB_API_KEY_PREVIOUS: z.string().optional().default(''),
   HUB_PORTAL_URL: z.string().optional().default(''),
+  // SSO: o titular da conta (OWNER) entra pelo IdP OIDC do Hub (Authorization Code + PKCE)
+  HUB_OIDC_ISSUER: z.string().optional().default('').transform((v) => v.replace(/\/+$/, '')),
+  HUB_OIDC_CLIENT_ID: z.string().optional().default('pilotohub'),
+  HUB_OIDC_CLIENT_SECRET: z.string().optional().default(''), // vazio = client público (PKCE puro)
   // Rotas da corrida particular (gratuitos, sem chave): OSRM + Nominatim (OpenStreetMap) + BrasilAPI (CEP)
   ROUTING_URL: z.string().optional().transform((v) => (v && /^https?:\/\//.test(v) ? v.replace(/\/+$/, '') : 'https://router.project-osrm.org')),
   GEOCODER_URL: z.string().optional().transform((v) => (v && /^https?:\/\//.test(v) ? v.replace(/\/+$/, '') : 'https://nominatim.openstreetmap.org')),
@@ -43,6 +47,10 @@ export function validateEnv(source: NodeJS.ProcessEnv = process.env): Env {
   if (env.APP_ENV === 'prd') {
     if (env.ALLOW_LOCAL_SIGNUP) {
       console.error('❌ [FATAL] ALLOW_LOCAL_SIGNUP não pode estar ligado em prd (contas nascem pelo Hub).');
+      process.exit(1);
+    }
+    if (!env.HUB_OIDC_ISSUER) {
+      console.error('❌ [FATAL] HUB_OIDC_ISSUER é obrigatório em prd (o titular entra pelo SSO do Hub).');
       process.exit(1);
     }
     if (!env.HUB_API_KEY) {

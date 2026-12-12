@@ -19,6 +19,8 @@ export default defineConfig({
       TRIAL_DAYS: '15',
       HUB_API_KEY: 'test-hub-api-key',
       HUB_API_URL: '',
+      HUB_OIDC_ISSUER: 'http://hub.test',
+      HUB_OIDC_CLIENT_ID: 'pilotohub',
       GROQ_API_KEY: '',
       ADMIN_ACCESS_TOKEN: 'test-admin-access-token',
       ADMIN_OTP_EMAIL: 'admin@pilotohub.local',

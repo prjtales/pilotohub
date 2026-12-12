@@ -24,13 +24,13 @@ export async function makeApp(): Promise<FastifyInstance> {
 }
 
 let n = 0;
-export async function signup(app: FastifyInstance, over: Partial<{ email: string; name: string; password: string }> = {}) {
+export async function signup(app: FastifyInstance, over: Partial<{ email: string; name: string; password: string; accountType: 'individual' | 'company' }> = {}) {
   n++;
   const email = over.email ?? `motorista${n}-${Date.now()}@teste.com`;
   const res = await app.inject({
     method: 'POST',
     url: '/auth/register',
-    payload: { name: over.name ?? 'Motorista Teste', email, password: over.password ?? 'senha1234' },
+    payload: { name: over.name ?? 'Motorista Teste', email, password: over.password ?? 'senha1234', accountType: over.accountType },
   });
   if (res.statusCode !== 201) throw new Error(`signup falhou: ${res.statusCode} ${res.body}`);
   const body = res.json() as { token: string; tenantId: string };

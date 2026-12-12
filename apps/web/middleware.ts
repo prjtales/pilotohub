@@ -14,6 +14,8 @@ export function middleware(req: NextRequest) {
   }
   // página pública da fatura (link enviado ao cliente, sem login)
   if (pathname.startsWith('/fatura/')) return NextResponse.next();
+  // fluxo SSO (início e retorno do Hub): públicos, a sessão nasce no callback
+  if (pathname.startsWith('/sso/')) return NextResponse.next();
   if (pathname === '/') return NextResponse.redirect(new URL(req.cookies.get(USER_COOKIE)?.value ? '/dashboard' : '/login', req.url));
   if (PUBLIC.includes(pathname)) {
     if (req.cookies.get(USER_COOKIE)?.value) return NextResponse.redirect(new URL('/dashboard', req.url));

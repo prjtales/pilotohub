@@ -29,7 +29,8 @@ export const USER_NAV: NavItem[] = [
   { href: '/veiculo', label: 'Veículo e custos', icon: 'car', group: 'Administração' },
   { href: '/recebimento', label: 'Chave Pix', icon: 'qr', group: 'Administração' },
   { href: '/relatorios', label: 'Relatórios', icon: 'chart', group: 'Administração' },
-  { href: '/assinatura', label: 'Assinatura', icon: 'card', group: 'Administração' },
+  { href: '/usuarios', label: 'Usuários', icon: 'users', group: 'Administração' }, // só titular de conta PJ
+  { href: '/assinatura', label: 'Assinatura', icon: 'card', group: 'Administração' }, // só titular
   { href: '/ajuda', label: 'Ajuda e suporte', icon: 'help', group: 'Administração' },
 ];
 
@@ -96,8 +97,15 @@ function Bell() {
 export function Shell({ children, nav, admin = false, userName }: { children: ReactNode; nav: NavItem[]; admin?: boolean; userName?: string }) {
   const path = usePathname();
   const [drawer, setDrawer] = useState(false);
-  const me = useGet<{ user: { name: string }; access: { allowed: boolean; reason?: string; status: string; daysLeft: number | null } }>(admin ? null : '/auth/me');
+  const me = useGet<{ user: { name: string; role?: string }; accountType?: string; access: { allowed: boolean; reason?: string; status: string; daysLeft: number | null } }>(admin ? null : '/auth/me');
   userName = userName ?? me.data?.user?.name;
+  if (!admin && me.data) {
+    // Usuário extra (USER) não vê assinatura nem gestão de usuários; PF não tem usuários extras.
+    const owner = me.data.user.role === 'OWNER';
+    nav = nav.filter((i) => (i.href === '/assinatura' ? owner : i.href === '/usuarios' ? owner && me.data!.accountType === 'company' : true));
+  } else if (!admin) {
+    nav = nav.filter((i) => i.href !== '/usuarios' && i.href !== '/assinatura');
+  }
   useEffect(() => setDrawer(false), [path]);
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === 'Escape' && setDrawer(false);

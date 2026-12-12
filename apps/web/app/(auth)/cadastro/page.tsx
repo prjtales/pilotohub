@@ -2,16 +2,18 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { registerAction } from '@/app/actions';
-import { Button, Field, GlassCard, Input, Kicker, Notice } from '@/components/ui';
+import { useEffect, useState } from 'react';
+import { authConfigAction, registerAction } from '@/app/actions';
+import { Button, Field, GlassCard, Input, Kicker, Notice, Select } from '@/components/ui';
 
 export default function CadastroPage() {
   const router = useRouter();
-  const [f, setF] = useState({ name: '', email: '', password: '', cpf: '', phone: '' });
+  const [f, setF] = useState({ name: '', email: '', password: '', cpf: '', phone: '', accountType: 'individual' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  // Cadastro local só existe em dev/hml; em prd as contas nascem pelo SynteraHub.
+  useEffect(() => { authConfigAction().then((c) => { if (!c.signup) router.replace('/login'); }); }, [router]);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -31,6 +33,7 @@ export default function CadastroPage() {
         <h1 className="mb-1 text-[28px] leading-tight tracking-[-0.025em]">15 dias grátis, sem cartão.</h1>
         <p className="mb-5 text-sm">Comece a controlar ganhos e custos hoje.</p>
         <form onSubmit={submit} className="space-y-4">
+          <Field label="Tipo de conta" hint="Somente dev/hml — em produção vem do SynteraHub."><Select value={f.accountType} onChange={set('accountType')}><option value="individual">Pessoa física</option><option value="company">Pessoa jurídica</option></Select></Field>
           <Field label="Nome completo"><Input required minLength={2} value={f.name} onChange={set('name')} autoComplete="name" /></Field>
           <Field label="E-mail" hint="Não poderá ser alterado depois."><Input type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></Field>
           <Field label="CPF (opcional)" hint="Não poderá ser alterado depois."><Input inputMode="numeric" value={f.cpf} onChange={set('cpf')} placeholder="000.000.000-00" /></Field>
