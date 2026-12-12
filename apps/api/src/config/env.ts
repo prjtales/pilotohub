@@ -20,9 +20,9 @@ const envSchema = z.object({
   HUB_API_KEY_PREVIOUS: z.string().optional().default(''),
   HUB_PORTAL_URL: z.string().optional().default(''),
   // Rotas da corrida particular (gratuitos, sem chave): OSRM + Nominatim (OpenStreetMap) + BrasilAPI (CEP)
-  ROUTING_URL: z.string().optional().transform((v) => v || 'https://router.project-osrm.org'),
-  GEOCODER_URL: z.string().optional().transform((v) => v || 'https://nominatim.openstreetmap.org'),
-  CEP_URL: z.string().optional().transform((v) => v || 'https://brasilapi.com.br'),
+  ROUTING_URL: z.string().optional().transform((v) => (v && /^https?:\/\//.test(v) ? v.replace(/\/+$/, '') : 'https://router.project-osrm.org')),
+  GEOCODER_URL: z.string().optional().transform((v) => (v && /^https?:\/\//.test(v) ? v.replace(/\/+$/, '') : 'https://nominatim.openstreetmap.org')),
+  CEP_URL: z.string().optional().transform((v) => (v && /^https?:\/\//.test(v) ? v.replace(/\/+$/, '') : 'https://brasilapi.com.br')),
   GROQ_API_KEY: z.string().optional().default(''),
   ADMIN_ACCESS_TOKEN: z.string().optional().default(''),
   ADMIN_OTP_EMAIL: z.string().optional().default(''),

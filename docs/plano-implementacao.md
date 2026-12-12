@@ -1,7 +1,7 @@
 # PilotoHub — Plano de Implementação (v2)
 
 Referência: https://drivh.app/ (landing pública; o painel logado não foi acessado).
-Padrão técnico: stack SynteraHub (Next.js + Fastify + Prisma 5 + PostgreSQL, ASAAS, GROQ, YCloud).
+Padrão técnico: stack SynteraHub (Next.js + Fastify + Prisma 5 + PostgreSQL, GROQ, YCloud; pagamentos ficam no SynteraHub, o portal não tem chaves ASAAS).
 
 ## Status da implementação (2026-12-11)
 
@@ -98,7 +98,7 @@ pilotohub/
 
 **Assinatura:** menu Assinatura na ordem fixa (status → planos mensal + anual → selo de pagamento seguro → dados da conta; e-mail/CPF readonly). Trial de 15 dias. Planos (`plan_code`) e preços vêm do catálogo do Hub — não definir no código.
 
-**Módulos da API:** `administracao`, `auth`, `hub` (webhooks/entitlement/telemetria), `veiculo`, `custos` (combustível, manutenção, fixos, premissas), `lancamentos`, `corridas` (Trip), `jornadas`, `metas`, `metricas`/`relatorios`, `corrida-particular`, `copiloto` (config + avaliação), `importacao` (Uber), `pagamento` (ASAAS), `ia`/`ai-agents`, `notificacoes`, `integracoes`, `suporte`.
+**Módulos da API:** `administracao`, `auth`, `hub` (webhooks/entitlement/telemetria), `veiculo`, `custos` (combustível, manutenção, fixos, premissas), `lancamentos`, `corridas` (Trip), `jornadas`, `metas`, `metricas`/`relatorios`, `corrida-particular`, `copiloto` (config + avaliação), `importacao` (Uber), `ia`/`ai-agents`, `notificacoes`, `integracoes`, `suporte`.
 
 **Modelo de dados (Prisma, tudo com `tenantId`):** `Vehicle`, `CostAssumption` (premissas por categoria, seed), `VehicleCostProfile` (custo/km versionado, origem MANUAL|IA), `FuelEntry`, `MaintenanceEntry`, `FixedCost`, `Transaction`, `Category`, `Trip`, `Shift`, `Goal`, `CopilotSettings`, `ImportJob`, `Subscription`, `HubEventProcessado`, `AiAgent`, `Notification`, `ApiToken`, `SupportTicket`, `AuditLog`.
 
@@ -116,7 +116,7 @@ O app nunca toca/aceita corrida — só exibe o veredito. Configuração baixada
 
 **Fase 0 — Fundação (1 sem):** monorepo, Prisma/PostgreSQL, Fastify + JWT, Next.js + NextAuth, tema claro/escuro, shell (sidebar, sino, rodapé), `APP_ENV`, três `.env`, PWA, Vitest.
 
-**Fase 1 — Hub + conta (1–2 sem):** webhooks `provision/status-changed/purge`, entitlement, telemetria, login, trial 15 dias, menu Assinatura (ASAAS), conta, admin com MFA, API Tokens, Ajuda & Suporte. *(Depende de eu receber o contrato atualizado do Hub; ver pendências.)*
+**Fase 1 — Hub + conta (1–2 sem):** webhooks `provision/status-changed/purge`, entitlement, telemetria, login, trial 15 dias, menu Assinatura (dados vêm do SynteraHub), conta, admin com MFA, API Tokens, Ajuda & Suporte. *(Depende de eu receber o contrato atualizado do Hub; ver pendências.)*
 
 **Fase 2 — Núcleo financeiro (3–4 sem):** veículo, lançamentos de ganhos/gastos, corridas (Trip), jornadas, metas, extrato, dashboard com as métricas da seção 3.
 
