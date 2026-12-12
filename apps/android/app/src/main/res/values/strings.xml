@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PilotoHub Copiloto</string>
+    <string name="service_label">PilotoHub Copiloto</string>
+    <string name="service_description">Lê a oferta de corrida exibida no app do motorista (Uber, 99, inDrive, iFood) para mostrar se ela vale a pena. Não toca na tela nem aceita corridas.</string>
+</resources>

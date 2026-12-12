@@ -1,0 +1,10 @@
+{
+  "name": "PilotoHub",
+  "short_name": "PilotoHub",
+  "description": "Ganhos, custos e corridas do motorista de aplicativo",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#07111B",
+  "theme_color": "#07111B",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

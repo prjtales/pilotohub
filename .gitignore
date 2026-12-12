@@ -1,0 +1,27 @@
+node_modules/
+.next/
+dist/
+build/
+out/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+prisma/generated/
+*.log
+.cache/
+.turbo/
+.eslintcache
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+coverage/
+/test-results/
+/playwright-report/
+# Android
+apps/android/.gradle/
+apps/android/build/
+apps/android/app/build/
+apps/android/local.properties
+*.apk
