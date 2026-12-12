@@ -12,6 +12,8 @@ export function middleware(req: NextRequest) {
     if (!req.cookies.get(ADMIN_COOKIE)?.value) return NextResponse.redirect(new URL('/admin/login', req.url));
     return NextResponse.next();
   }
+  // página pública da fatura (link enviado ao cliente, sem login)
+  if (pathname.startsWith('/fatura/')) return NextResponse.next();
   if (pathname === '/') return NextResponse.redirect(new URL(req.cookies.get(USER_COOKIE)?.value ? '/dashboard' : '/login', req.url));
   if (PUBLIC.includes(pathname)) {
     if (req.cookies.get(USER_COOKIE)?.value) return NextResponse.redirect(new URL('/dashboard', req.url));

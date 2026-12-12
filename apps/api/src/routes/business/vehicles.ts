@@ -117,7 +117,7 @@ export async function vehicleRoutes(app: FastifyInstance) {
   });
 
   // ---- combustível / manutenção / fixos
-  const crud = <T extends z.ZodTypeAny>(path: string, model: 'fuelEntry' | 'maintenanceEntry' | 'fixedCost', schema: T, order: object, totalOf?: (b: z.infer<T>) => object) => {
+  const crud = <T extends z.ZodObject>(path: string, model: 'fuelEntry' | 'maintenanceEntry' | 'fixedCost', schema: T, order: object, totalOf?: (b: z.infer<T>) => object) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const m = prisma[model] as any;
     app.get(path, pre, async (req) => ({ items: await m.findMany({ where: { tenantId: req.user.tenantId }, orderBy: order, take: 500 }) }));
@@ -129,7 +129,7 @@ export async function vehicleRoutes(app: FastifyInstance) {
     });
     app.put(`${path}/:id`, pre, async (req) => {
       const { id } = idParam.parse(req.params);
-      const b = (schema as unknown as z.AnyZodObject).partial().parse(req.body);
+      const b = schema.partial().parse(req.body);
       const r = await m.updateMany({ where: { id, tenantId: req.user.tenantId }, data: b });
       if (!r.count) throw new AppError(404, 'NOT_FOUND');
       return m.findFirst({ where: { id, tenantId: req.user.tenantId } });

@@ -1,7 +1,9 @@
+import { AppError } from '../../lib/errors';
+import { lookupAddress, routeBetween } from '../../services/route.service';
 import type { FastifyInstance } from 'fastify';
 import PDFDocument from 'pdfkit';
 import { z } from 'zod';
-import { evaluateRide } from '@pilotohub/shared';
+import { MAX_DISCOUNT_PCT, evaluateRide, priceRide } from '@pilotohub/shared';
 import { prisma, num } from '../../lib/prisma';
 import { periodRange, todayKey } from '../../lib/dates';
 import { loadComparison, loadSummary, type Summary } from '../../services/metrics.service';
@@ -43,6 +45,12 @@ export function buildInsights(s: Summary, prev: Summary) {
   }
   return out;
 }
+
+// ponto de origem/destino: texto livre (endereço ou CEP) ou um endereço já escolhido na consulta
+const spot = z.union([
+  z.string().trim().min(3).max(200),
+  z.object({ label: z.string().max(300), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }),
+]);
 
 export async function insightRoutes(app: FastifyInstance) {
   const pre = { preHandler: [app.requireAccess] };
@@ -143,16 +151,37 @@ export async function insightRoutes(app: FastifyInstance) {
   });
 
   // ---- corrida particular: sugestão de preço
-  app.post('/private-ride/simulate', pre, async (req) => {
-    const b = z.object({ km: z.number().positive().max(2000), minutes: z.number().positive().max(1440) }).parse(req.body);
+  // consulta o endereço na internet para o motorista conferir antes de calcular
+  app.post('/private-ride/lookup', { ...pre, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const { query } = z.object({ query: z.string().trim().min(3).max(200) }).parse(req.body);
+    return { items: await lookupAddress(query) };
+  });
+
+  app.post('/private-ride/simulate', { ...pre, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    const b = z
+      .object({
+        km: z.number().positive().max(2000).optional(),
+        minutes: z.number().positive().max(1440).optional(),
+        origin: spot.optional(),
+        destination: spot.optional(),
+        discountPct: z.number().min(0).max(MAX_DISCOUNT_PCT).optional(), // só vale acima de 30 km
+      })
+      .refine((v) => (v.origin && v.destination) || (v.km && v.minutes), { message: 'Informe origem e destino, ou km e tempo.' })
+      .parse(req.body);
+    // origem + destino (endereço ou CEP) → distância e tempo pela rota; senão usa km/tempo informados
+    const route = b.origin && b.destination ? await routeBetween(b.origin, b.destination) : null;
+    const km = route?.km ?? b.km!;
+    const minutes = route?.minutes ?? b.minutes!;
     const s = await prisma.copilotSettings.upsert({ where: { tenantId: req.user.tenantId }, create: { tenantId: req.user.tenantId }, update: {} });
     const cost = await activeCostPerKm(req.user.tenantId);
-    const byKm = b.km * num(s.minPerKm);
-    const byHour = (b.minutes / 60) * num(s.minPerHour);
-    const floor = b.km * cost.costPerKm * 1.3; // nunca abaixo de custo + 30%
-    const suggested = Math.max(byKm, byHour, floor);
-    const round = (n: number) => Math.round(n * 100) / 100;
-    return { suggested: round(suggested), minimum: round(Math.max(floor, b.km * cost.costPerKm)), cost: round(b.km * cost.costPerKm), costConfigured: cost.costPerKm > 0 };
+    const price = priceRide({ km, minutes, costPerKm: cost.costPerKm, minPerKm: num(s.minPerKm), minPerHour: num(s.minPerHour), discountPct: b.discountPct });
+    return {
+      ...price,
+      costConfigured: cost.costPerKm > 0,
+      km,
+      minutes,
+      route: route ? { origin: route.origin.label, destination: route.destination.label } : null,
+    };
   });
 
   // dashboard: tudo que a home precisa numa chamada

@@ -7,7 +7,7 @@ import { ensureDefaultAgents } from '../services/ai.service';
 
 export async function resetDb() {
   const tables = [
-    'Transaction', 'Category', 'Trip', 'Shift', 'Goal', 'FuelEntry', 'MaintenanceEntry', 'FixedCost',
+    'Transaction', 'Category', 'Invoice', 'Customer', 'Trip', 'Shift', 'Goal', 'FuelEntry', 'MaintenanceEntry', 'FixedCost',
     'VehicleCostProfile', 'Vehicle', 'CopilotSettings', 'Notification', 'SupportTicket', 'ImportJob',
     'User', 'Tenant', 'LoginAttempt', 'HubEvent', 'AdminOtp', 'AuditLog',
   ];

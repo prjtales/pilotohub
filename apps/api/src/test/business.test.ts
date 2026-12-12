@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '../lib/prisma';
 import { makeApp, resetDb, signup } from './helpers';
@@ -281,5 +281,120 @@ describe('Agentes de IA — chave global do produto (admin)', () => {
     const r = await post(`/vehicles/${(v.json() as { id: string }).id}/cost-suggestion`, u.auth, {});
     expect(r.statusCode).toBe(200);
     expect((r.json() as { origin: string }).origin).toBe('ASSUMPTION');
+  });
+});
+
+describe('Corrida particular — origem e destino (CEP/endereço)', () => {
+  let a: Awaited<ReturnType<typeof signup>>;
+  beforeAll(async () => {
+    a = await signup(app);
+    await post('/vehicles', a.auth, { name: 'Onix', category: 'HATCH', fuelType: 'FLEX', ownership: 'PROPRIO', fuelPrice: 6, monthlyKm: 4000, odometer: 1000 });
+  });
+
+  const stubFetch = (handler: (url: string) => unknown) =>
+    vi.stubGlobal('fetch', async (url: string) => {
+      const body = handler(String(url));
+      return { ok: body !== null, status: body === null ? 500 : 200, json: async () => body } as Response;
+    });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('calcula km/tempo pela rota (CEP + endereço) e sugere o preço', async () => {
+    stubFetch((u) => {
+      if (u.includes('/api/cep/v2/01310100')) return { street: 'Avenida Paulista', neighborhood: 'Bela Vista', city: 'Sao Paulo', state: 'SP', location: { coordinates: { latitude: '-23.56', longitude: '-46.65' } } };
+      if (u.includes('/search?')) return [{ lat: '-23.6', lon: '-46.7', display_name: 'Rua X, Sao Paulo' }];
+      if (u.includes('/route/v1/driving/')) return { code: 'Ok', routes: [{ distance: 12345, duration: 1500 }] };
+      return null;
+    });
+    const r = await post('/private-ride/simulate', a.auth, { origin: '01310-100', destination: 'Rua X 100, Sao Paulo' });
+    expect(r.statusCode).toBe(200);
+    const b = r.json() as { km: number; minutes: number; suggested: number; route: { origin: string } };
+    expect(b.km).toBe(12.3);
+    expect(b.minutes).toBe(25);
+    expect(b.suggested).toBeGreaterThan(0);
+    expect(b.route.origin).toContain('Avenida Paulista');
+  });
+
+  it('endereço inexistente → 422; serviço fora do ar → 502; sem dados → 400', async () => {
+    stubFetch((u) => (u.includes('/search?') ? [] : null));
+    expect((await post('/private-ride/simulate', a.auth, { origin: 'lugar nenhum xyz', destination: 'outro lugar' })).statusCode).toBe(422);
+    stubFetch(() => null);
+    expect((await post('/private-ride/simulate', a.auth, { origin: 'Rua A 1', destination: 'Rua B 2' })).statusCode).toBe(502);
+    expect((await post('/private-ride/simulate', a.auth, {})).statusCode).toBe(400);
+  });
+
+  it('continua aceitando km e tempo manuais', async () => {
+    const r = await post('/private-ride/simulate', a.auth, { km: 10, minutes: 20 });
+    expect(r.statusCode).toBe(200);
+    expect((r.json() as { route: unknown }).route).toBeNull();
+  });
+});
+
+describe('Corrida particular — consulta de endereço na internet', () => {
+  let a: Awaited<ReturnType<typeof signup>>;
+  beforeAll(async () => {
+    a = await signup(app);
+  });
+  const stub = (handler: (u: string) => unknown) =>
+    vi.stubGlobal('fetch', async (url: string) => {
+      const body = handler(String(url));
+      return { ok: body !== null, status: 200, json: async () => body } as Response;
+    });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('lista candidatos para o motorista escolher e usa o ponto escolhido na rota', async () => {
+    stub((u) => {
+      if (u.includes('/search?')) return [
+        { lat: '-23.5', lon: '-46.6', display_name: 'Aeroporto de Guarulhos, Guarulhos, SP' },
+        { lat: '-23.6', lon: '-46.65', display_name: 'Aeroporto de Congonhas, Sao Paulo, SP' },
+      ];
+      if (u.includes('/route/v1/')) return { code: 'Ok', routes: [{ distance: 30000, duration: 2400 }] };
+      return null;
+    });
+    const r = await post('/private-ride/lookup', a.auth, { query: 'aeroporto' });
+    expect(r.statusCode).toBe(200);
+    const items = (r.json() as { items: { label: string; lat: number; lon: number }[] }).items;
+    expect(items).toHaveLength(2);
+    const sim = await post('/private-ride/simulate', a.auth, { origin: items[0], destination: items[1] });
+    expect(sim.statusCode).toBe(200);
+    const body = sim.json() as { km: number; route: { origin: string } };
+    expect(body.km).toBe(30);
+    expect(body.route.origin).toContain('Guarulhos');
+  });
+
+  it('endereço desconhecido → 422; serviço fora → 502; consulta curta → 400', async () => {
+    stub(() => []);
+    expect((await post('/private-ride/lookup', a.auth, { query: 'xyzxyz' })).statusCode).toBe(422);
+    stub(() => null);
+    expect((await post('/private-ride/lookup', a.auth, { query: 'Rua A 1' })).statusCode).toBe(502);
+    expect((await post('/private-ride/lookup', a.auth, { query: 'a' })).statusCode).toBe(400);
+  });
+});
+
+describe('Corrida particular — preço inteiro, mínimo R$ 10 e desconto acima de 30 km', () => {
+  let a: Awaited<ReturnType<typeof signup>>;
+  beforeAll(async () => {
+    a = await signup(app);
+  });
+  type Price = { suggested: number; minimum: number; priceBeforeDiscount: number; discountPct: number; discountAvailable: boolean };
+  const sim = async (payload: object) => (await post('/private-ride/simulate', a.auth, payload)).json() as Price;
+
+  it('corrida curta fica em R$ 10 (inteiro)', async () => {
+    const r = await sim({ km: 1, minutes: 2 });
+    expect(r.suggested).toBe(10);
+    expect(r.minimum).toBeGreaterThanOrEqual(10);
+    expect(Number.isInteger(r.suggested)).toBe(true);
+  });
+
+  it('desconto só vale acima de 30 km', async () => {
+    const short = await sim({ km: 30, minutes: 40, discountPct: 20 });
+    expect(short.discountAvailable).toBe(false);
+    expect(short.discountPct).toBe(0);
+    const long = await sim({ km: 45, minutes: 60, discountPct: 20 });
+    expect(long.discountAvailable).toBe(true);
+    expect(long.discountPct).toBe(20);
+    expect(long.suggested).toBeLessThan(long.priceBeforeDiscount);
+    expect(long.suggested).toBeGreaterThanOrEqual(long.minimum);
+    expect(Number.isInteger(long.suggested)).toBe(true);
+    expect((await post('/private-ride/simulate', a.auth, { km: 45, minutes: 60, discountPct: 80 })).statusCode).toBe(400);
   });
 });

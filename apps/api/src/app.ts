@@ -11,6 +11,7 @@ import { hubRoutes } from './routes/hub.routes';
 import { accountRoutes } from './routes/account.routes';
 import { adminRoutes } from './routes/admin.routes';
 import { businessRoutes } from './routes/business';
+import { publicInvoiceRoutes } from './routes/business/billing';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -48,6 +49,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(hubRoutes);
   await app.register(accountRoutes);
   await app.register(adminRoutes);
+  await app.register(publicInvoiceRoutes);
   await app.register(businessRoutes);
 
   return app;

@@ -2,8 +2,13 @@
   "name": "pilotohub",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["apps/api", "apps/web", "packages/shared"],
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "packages/shared"
+  ],
   "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "dotenv -e .env.dev -- npm run dev -w apps/api",
     "dev:web": "dotenv -e .env.dev -- npm run dev -w apps/web",
     "build:web": "dotenv -e .env.dev -- npm run build -w apps/web",
@@ -13,12 +18,18 @@
     "prisma:migrate:test": "node scripts/migrate-test.mjs",
     "db:seed": "dotenv -e .env.dev -- tsx prisma/seed.ts"
   },
-  "prisma": { "seed": "tsx prisma/seed.ts" },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
   "devDependencies": {
+    "@prisma/client": "^5.22.0",
+    "concurrently": "^10.1.0",
     "dotenv-cli": "^7.4.2",
     "prisma": "^5.22.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.6.0",
-    "@prisma/client": "^5.22.0"
+    "typescript": "^5.6.0"
+  },
+  "overrides": {
+    "postcss": "^8.5.23"
   }
 }

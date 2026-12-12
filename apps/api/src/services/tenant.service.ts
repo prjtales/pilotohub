@@ -35,6 +35,8 @@ export async function purgeTenant(tenantId: string): Promise<void> {
     prisma.transaction.deleteMany({ where: { tenantId } }),
     prisma.category.deleteMany({ where: { tenantId } }),
     prisma.trip.deleteMany({ where: { tenantId } }),
+    prisma.invoice.deleteMany({ where: { tenantId } }),
+    prisma.customer.deleteMany({ where: { tenantId } }),
     prisma.shift.deleteMany({ where: { tenantId } }),
     prisma.goal.deleteMany({ where: { tenantId } }),
     prisma.fuelEntry.deleteMany({ where: { tenantId } }),

@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ADMIN_COOKIE, USER_COOKIE } from '@/lib/constants';
 
-const API = process.env.API_URL || 'http://localhost:3001';
+const API = process.env.API_URL || 'http://localhost:3251';
 const isProd = process.env.APP_ENV === 'prd';
 
 export interface ApiResult<T = unknown> {
@@ -75,7 +75,14 @@ export async function logoutAction() {
 
 // ---- admin (MFA em duas etapas)
 export async function adminTokenAction(token: string): Promise<ApiResult> {
-  return request('POST', '/admin/auth/token', { token });
+  const r = await request('POST', '/admin/auth/token', { token });
+  // dev: a API ja devolve a sessao (sem OTP); hml/prd devolvem challengeId para a etapa 2
+  const d = r.data as { token?: string };
+  if (r.status === 200 && d.token) {
+    (await cookies()).set(ADMIN_COOKIE, d.token, { httpOnly: true, sameSite: 'strict', secure: isProd, path: '/', maxAge: 86400 });
+    return { status: 200, data: { done: true } };
+  }
+  return r;
 }
 export async function adminOtpAction(challengeId: string, code: string): Promise<ApiResult> {
   const r = await request('POST', '/admin/auth/otp', { challengeId, code });

@@ -15,7 +15,7 @@ class Store(context: Context) {
     )
 
     var apiUrl: String
-        get() = prefs.getString("apiUrl", "http://10.0.2.2:3001") ?: "http://10.0.2.2:3001"
+        get() = prefs.getString("apiUrl", "http://10.0.2.2:3251") ?: "http://10.0.2.2:3251"
         set(v) = prefs.edit().putString("apiUrl", v.trim().trimEnd('/')).apply()
 
     var token: String?

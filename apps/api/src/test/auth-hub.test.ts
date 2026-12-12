@@ -173,43 +173,23 @@ describe('Fase 1 — contrato Hub ↔ APP', () => {
   });
 });
 
-describe('Admin — MFA em duas etapas', () => {
-  it('token errado é recusado; token certo gera OTP; OTP errado/certo; admin não usa token de usuário', async () => {
+describe('Admin — acesso por token (dev: sem OTP)', () => {
+  it('token errado é recusado; token certo já autentica; admin não usa token de usuário', async () => {
     const bad = await app.inject({ method: 'POST', url: '/admin/auth/token', payload: { token: 'errado' } });
     expect(bad.statusCode).toBe(401);
 
-    let code = '';
-    const spy = (msg: unknown) => {
-      const m = String(msg).match(/codigo (\d{6})/);
-      if (m) code = m[1];
-    };
-    const orig = app.log.warn.bind(app.log);
-    (app.log as { warn: unknown }).warn = (m: unknown) => {
-      spy(m);
-      return orig(m as string);
-    };
     const step1 = await app.inject({ method: 'POST', url: '/admin/auth/token', payload: { token: 'test-admin-access-token' } });
     expect(step1.statusCode).toBe(200);
-    const { challengeId } = step1.json() as { challengeId: string };
-    expect(code).toMatch(/^\d{6}$/);
+    const { token, otpRequired } = step1.json() as { token: string; otpRequired: boolean };
+    expect(otpRequired).toBe(false);
 
-    // sem passar pela etapa 2 não há sessão
     expect((await app.inject({ url: '/admin/stats' })).statusCode).toBe(401);
-    const wrong = await app.inject({ method: 'POST', url: '/admin/auth/otp', payload: { challengeId, code: code === '000000' ? '111111' : '000000' } });
-    expect(wrong.statusCode).toBe(401);
-    const good = await app.inject({ method: 'POST', url: '/admin/auth/otp', payload: { challengeId, code } });
-    expect(good.statusCode).toBe(200);
-    const { token } = good.json() as { token: string };
     const stats = await app.inject({ url: '/admin/stats', headers: { authorization: `Bearer ${token}` } });
     expect(stats.statusCode).toBe(200);
     expect((stats.json() as { tenants: number }).tenants).toBeGreaterThan(0);
-    // OTP não pode ser reutilizado
-    const again = await app.inject({ method: 'POST', url: '/admin/auth/otp', payload: { challengeId, code } });
-    expect(again.statusCode).toBe(401);
 
     const user = await signup(app);
     expect((await app.inject({ url: '/admin/stats', headers: user.auth })).statusCode).toBe(401);
-    // token admin também não acessa rotas de usuário
     expect((await app.inject({ url: '/vehicles', headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(401);
   });
 });

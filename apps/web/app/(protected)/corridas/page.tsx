@@ -7,7 +7,7 @@ import { brl, dateTimeBR, localInputToISO, nowLocalInput, num } from '@/lib/form
 
 interface Trip { id: string; app: string; amount: number; km: number; minutes: number; startedAt: string; source: string; perKm: number; perHour: number }
 interface Res { items: Trip[]; best: Trip[]; worst: Trip[] }
-const INV = ['/trips', '/dashboard', '/metrics', '/reports', '/goals'];
+const INV = ['/customers', '/trips', '/dashboard', '/metrics', '/reports', '/goals'];
 
 export default function CorridasPage() {
   const trips = useGet<Res>('/trips');
@@ -58,17 +58,23 @@ function Row({ t }: { t: Trip }) {
 }
 
 function TripModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [f, setF] = useState({ app: 'UBER', amount: '', km: '', minutes: '', startedAt: nowLocalInput() });
+  const [f, setF] = useState({ app: 'UBER', amount: '', km: '', minutes: '', startedAt: nowLocalInput(), customerId: '' });
   const save = useSend('POST', '/trips', INV);
+  const customers = useGet<{ items: { id: string; name: string }[] }>(open && f.app === 'PARTICULAR' ? '/customers' : null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const n = (v: string) => Number(v.replace(',', '.'));
   return (
     <Modal open={open} onClose={onClose} title="Nova corrida">
       <form className="space-y-4" onSubmit={(e) => {
         e.preventDefault();
-        save.mutate({ app: f.app, amount: n(f.amount), km: n(f.km), minutes: Math.round(n(f.minutes)), startedAt: localInputToISO(f.startedAt) } as never, { onSuccess: () => { setF({ ...f, amount: '', km: '', minutes: '' }); onClose(); } });
+        save.mutate({ app: f.app, amount: n(f.amount), km: n(f.km), minutes: Math.round(n(f.minutes)), startedAt: localInputToISO(f.startedAt), ...(f.app === 'PARTICULAR' && f.customerId ? { customerId: f.customerId } : {}) } as never, { onSuccess: () => { setF({ ...f, amount: '', km: '', minutes: '' }); onClose(); } });
       }}>
         <Field label="App"><Select value={f.app} onChange={set('app')}><option>UBER</option><option>99</option><option>INDRIVE</option><option>IFOOD</option><option>PARTICULAR</option><option>OUTRO</option></Select></Field>
+        {f.app === 'PARTICULAR' && (
+          <Field label="Cliente (para faturar)" hint="Opcional. Cadastre clientes em Administração › Clientes.">
+            <Select value={f.customerId} onChange={set('customerId')}><option value="">Sem cliente</option>{customers.data?.items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
+          </Field>
+        )}
         <div className="grid grid-cols-3 gap-3">
           <Field label="Valor (R$)"><Input required inputMode="decimal" value={f.amount} onChange={set('amount')} /></Field>
           <Field label="Km"><Input required inputMode="decimal" value={f.km} onChange={set('km')} /></Field>
@@ -91,6 +97,16 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
     <Modal open={open} onClose={onClose} title="Importar extrato (CSV)">
       <div className="space-y-4">
         <p className="text-sm">Aceita CSV com colunas de <b>data</b>, <b>valor</b>, <b>distância (km)</b> e <b>duração</b> (opcional: <b>id</b> da viagem, para não duplicar). Datas no formato dd/mm/aaaa hh:mm.</p>
+        <details className="rounded-[12px] border border-[var(--border)] px-4 py-2 text-sm" open>
+          <summary className="min-h-9 cursor-pointer font-medium text-[var(--text-primary)]">Como exportar o extrato da Uber</summary>
+          <ol className="list-decimal space-y-1 pb-2 pl-5 pt-2">
+            <li>Entre em <b>drivers.uber.com</b> (ou no app Uber Driver) e abra <b>Rendimentos</b> › <b>Relatórios</b>.</li>
+            <li>Escolha o período (por exemplo, o mês) e baixe o relatório de viagens em <b>CSV</b>.</li>
+            <li>Se não encontrar, peça seus dados em <b>Conta › Privacidade › Baixar seus dados</b>; a Uber envia um arquivo com o histórico de viagens.</li>
+            <li>Volte aqui, clique em <b>Arquivo</b> e anexe o .csv (ou cole o conteúdo). Corridas já importadas não duplicam.</li>
+          </ol>
+          <p className="pb-1 text-xs text-[var(--text-muted)]">A Uber muda os menus com frequência. Se o arquivo vier com outros nomes de coluna, renomeie o cabeçalho para <i>data</i>, <i>valor</i>, <i>distância</i> e <i>duração</i>.</p>
+        </details>
         <Field label="App de origem"><Select value={source} onChange={(e) => setSource(e.target.value)}><option>UBER</option><option>99</option><option>INDRIVE</option><option>IFOOD</option></Select></Field>
         <Field label="Arquivo"><Input type="file" accept=".csv,text/csv" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); }} /></Field>
         <Field label="…ou cole o conteúdo"><Textarea value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={'ID;Data;Valor;Distância (km);Duração\nA1;10/12/2026 08:30;R$ 28,10;9,2;24 min'} /></Field>

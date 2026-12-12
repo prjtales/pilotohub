@@ -6,14 +6,12 @@ const bool = z
   .transform((v) => v === 'true' || v === '1');
 
 const envSchema = z.object({
-  APP_ENV: z.enum(['dev', 'hml', 'prd'], {
-    errorMap: () => ({ message: '[FATAL] APP_ENV inválido ou ausente (dev | hml | prd).' }),
-  }),
+  APP_ENV: z.enum(['dev', 'hml', 'prd'], { error: '[FATAL] APP_ENV inválido ou ausente (dev | hml | prd).' }),
   DATABASE_URL: z.string().min(1, '[FATAL] DATABASE_URL ausente.'),
   JWT_SECRET: z.string().min(32, '[FATAL] JWT_SECRET precisa de ao menos 32 caracteres.'),
   JWT_EXPIRES_IN: z.string().default('7d'),
-  API_PORT: z.coerce.number().default(3001),
-  WEB_ORIGIN: z.string().default('http://localhost:3000'),
+  API_PORT: z.coerce.number().default(3251),
+  WEB_ORIGIN: z.string().default('http://localhost:3250'),
   ENCRYPTION_KEY: z.string().min(16, '[FATAL] ENCRYPTION_KEY ausente ou curta.'),
   ALLOW_LOCAL_SIGNUP: bool,
   TRIAL_DAYS: z.coerce.number().default(15),
@@ -21,6 +19,10 @@ const envSchema = z.object({
   HUB_API_KEY: z.string().optional().default(''),
   HUB_API_KEY_PREVIOUS: z.string().optional().default(''),
   HUB_PORTAL_URL: z.string().optional().default(''),
+  // Rotas da corrida particular (gratuitos, sem chave): OSRM + Nominatim (OpenStreetMap) + BrasilAPI (CEP)
+  ROUTING_URL: z.string().optional().transform((v) => v || 'https://router.project-osrm.org'),
+  GEOCODER_URL: z.string().optional().transform((v) => v || 'https://nominatim.openstreetmap.org'),
+  CEP_URL: z.string().optional().transform((v) => v || 'https://brasilapi.com.br'),
   GROQ_API_KEY: z.string().optional().default(''),
   ADMIN_ACCESS_TOKEN: z.string().optional().default(''),
   ADMIN_OTP_EMAIL: z.string().optional().default(''),
@@ -34,7 +36,7 @@ export type Env = z.infer<typeof envSchema>;
 export function validateEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const result = envSchema.safeParse(source);
   if (!result.success) {
-    for (const e of result.error.errors) console.error(`❌ ${e.message}`);
+    for (const e of result.error.issues) console.error(`❌ ${e.message}`);
     process.exit(1);
   }
   const env = result.data;

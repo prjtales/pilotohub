@@ -53,6 +53,10 @@ model Tenant {
   status           TenantStatus @default(TRIAL)
   trialEndsAt      DateTime?
   currentPeriodEnd DateTime?
+  // Recebimento por Pix (faturas de corridas particulares)
+  pixKey           String?
+  pixHolderName    String?
+  pixCity          String?
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 
@@ -217,8 +221,14 @@ model Trip {
   startedAt  DateTime
   source     TripSource @default(MANUAL)
   externalId String?
+  customerId String?
+  invoiceId  String?
   createdAt  DateTime   @default(now())
 
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  invoice  Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, customerId])
   @@unique([tenantId, app, externalId])
   @@index([tenantId, startedAt])
 }
@@ -323,4 +333,47 @@ model AdminOtp {
   attempts  Int       @default(0)
   usedAt    DateTime?
   createdAt DateTime  @default(now())
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  phone     String?
+  email     String?
+  document  String?
+  notes     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  trips    Trip[]
+  invoices Invoice[]
+
+  @@index([tenantId, name])
+}
+
+enum InvoiceStatus {
+  OPEN
+  PAID
+  CANCELED
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  tenantId    String
+  customerId  String
+  number      Int
+  status      InvoiceStatus @default(OPEN)
+  total       Decimal       @db.Decimal(12, 2)
+  dueDate     DateTime?
+  paidAt      DateTime?
+  notes       String?
+  publicToken String        @unique
+  createdAt   DateTime      @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  trips    Trip[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
 }

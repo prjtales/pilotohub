@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Somente no build de debug: permite falar com a API local (http://IP-do-PC:3001). Em produção, use HTTPS. -->
+    <!-- Somente no build de debug: permite falar com a API local (http://IP-do-PC:3251). Em produção, use HTTPS. -->
     <application android:usesCleartextTraffic="true" />
 </manifest>

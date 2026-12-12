@@ -14,6 +14,7 @@ const tripSchema = z.object({
   km: z.number().positive().max(2000),
   minutes: z.number().int().positive().max(1440),
   startedAt: z.coerce.date(),
+  customerId: z.string().min(1).optional().nullable(), // só para corrida PARTICULAR (faturamento)
 });
 const shiftStart = z.object({ startedAt: z.coerce.date().optional(), app: z.enum(APPS).optional().nullable(), notes: z.string().max(300).optional().nullable() });
 const shiftEnd = z.object({ endedAt: z.coerce.date().optional(), km: z.number().min(0).max(3000) });
@@ -32,6 +33,7 @@ export async function rideRoutes(app: FastifyInstance) {
       where: { tenantId: req.user.tenantId, startedAt: { gte: startOfDay(from), lte: endOfDay(to) }, ...(q.app ? { app: q.app } : {}) },
       orderBy: { startedAt: 'desc' },
       take: 1000,
+      include: { customer: { select: { name: true } } },
     });
     const items = trips.map((t) => ({
       ...t,
@@ -41,13 +43,20 @@ export async function rideRoutes(app: FastifyInstance) {
     const ranked = [...items].sort((a, b) => b.perKm - a.perKm);
     return { items, best: ranked.slice(0, 3), worst: ranked.slice(-3).reverse() };
   });
-  app.post('/trips', pre, async (req, reply) =>
-    reply.status(201).send(await prisma.trip.create({ data: { ...tripSchema.parse(req.body), tenantId: req.user.tenantId, source: 'MANUAL' } })),
-  );
+  app.post('/trips', pre, async (req, reply) => {
+    const b = tripSchema.parse(req.body);
+    if (b.customerId) {
+      if (b.app !== 'PARTICULAR') throw new AppError(400, 'INVALID_CUSTOMER', 'Cliente só pode ser vinculado a corridas particulares.');
+      if (!(await prisma.customer.findFirst({ where: { id: b.customerId, tenantId: req.user.tenantId, active: true } }))) throw new AppError(404, 'CUSTOMER_NOT_FOUND', 'Cliente não encontrado.');
+    }
+    return reply.status(201).send(await prisma.trip.create({ data: { ...b, customerId: b.customerId ?? null, tenantId: req.user.tenantId, source: 'MANUAL' } }));
+  });
   app.delete('/trips/:id', pre, async (req) => {
     const { id } = idParam.parse(req.params);
-    const r = await prisma.trip.deleteMany({ where: { id, tenantId: req.user.tenantId } });
-    if (!r.count) throw new AppError(404, 'NOT_FOUND');
+    const t = await prisma.trip.findFirst({ where: { id, tenantId: req.user.tenantId } });
+    if (!t) throw new AppError(404, 'NOT_FOUND');
+    if (t.invoiceId) throw new AppError(409, 'TRIP_INVOICED', 'Corrida já faturada. Cancele a fatura antes de apagá-la.');
+    await prisma.trip.delete({ where: { id } });
     return { ok: true };
   });
 

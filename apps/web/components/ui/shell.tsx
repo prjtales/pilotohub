@@ -13,20 +13,24 @@ export interface NavItem {
   href: string;
   label: string;
   icon: string;
+  group?: string; // titulo da secao do menu (exibido quando muda em relacao ao item anterior)
 }
 
 export const USER_NAV: NavItem[] = [
   { href: '/dashboard', label: 'Início', icon: 'home' },
   { href: '/extrato', label: 'Extrato', icon: 'list' },
   { href: '/corridas', label: 'Corridas', icon: 'route' },
-  { href: '/jornadas', label: 'Jornadas', icon: 'clock' },
   { href: '/metas', label: 'Metas', icon: 'flag' },
-  { href: '/veiculo', label: 'Veículo e custos', icon: 'car' },
-  { href: '/relatorios', label: 'Relatórios', icon: 'chart' },
   { href: '/copiloto', label: 'Copiloto', icon: 'gauge' },
   { href: '/corrida-particular', label: 'Corrida particular', icon: 'taxi' },
-  { href: '/assinatura', label: 'Assinatura', icon: 'card' },
-  { href: '/ajuda', label: 'Ajuda e suporte', icon: 'help' },
+  { href: '/faturas', label: 'Faturas Pix', icon: 'receipt' },
+  // Administração: cadastros, relatórios, assinatura e ajuda
+  { href: '/clientes', label: 'Clientes', icon: 'users', group: 'Administração' },
+  { href: '/veiculo', label: 'Veículo e custos', icon: 'car', group: 'Administração' },
+  { href: '/recebimento', label: 'Chave Pix', icon: 'qr', group: 'Administração' },
+  { href: '/relatorios', label: 'Relatórios', icon: 'chart', group: 'Administração' },
+  { href: '/assinatura', label: 'Assinatura', icon: 'card', group: 'Administração' },
+  { href: '/ajuda', label: 'Ajuda e suporte', icon: 'help', group: 'Administração' },
 ];
 
 export const ADMIN_NAV: NavItem[] = [
@@ -108,13 +112,17 @@ export function Shell({ children, nav, admin = false, userName }: { children: Re
         <span className="font-display text-[19px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">Piloto<span className="text-[var(--accent)]">Hub</span>{admin && <span className="ml-1 text-[11px] text-[var(--text-muted)]">admin</span>}</span>
       </Link>
       <div className="flex-1 space-y-0.5 overflow-y-auto">
-        {nav.map((i) => {
+        {nav.map((i, idx) => {
           const active = path === i.href || (i.href !== '/admin' && path.startsWith(i.href + '/'));
+          const heading = i.group && i.group !== nav[idx - 1]?.group ? i.group : null;
           return (
-            <Link key={i.href} href={i.href} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-[12px] px-3 text-sm font-medium transition-colors duration-200 ${active ? 'bg-[var(--accent-mist)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-mist)]'}`}>
+            <div key={i.href}>
+            {heading && <div className="px-3 pb-1 pt-4 text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">{heading}</div>}
+            <Link href={i.href} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-[12px] px-3 text-sm font-medium transition-colors duration-200 ${active ? 'bg-[var(--accent-mist)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-mist)]'}`}>
               <Icon name={i.icon} />
               {i.label}
             </Link>
+            </div>
           );
         })}
       </div>

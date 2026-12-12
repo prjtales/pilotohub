@@ -12,6 +12,8 @@ Padrão técnico: stack SynteraHub (Next.js + Fastify + Prisma 5 + PostgreSQL, A
 | Portal web (todas as telas + admin MFA) | feito — testado no navegador em dev (cadastro → veículo → sugestão de custo → corrida → dashboard → Copiloto → admin), sem overflow a 375px |
 | Android (Kotlin) | código escrito, **não compilado nem testado** (sem JDK/Android SDK neste ambiente) |
 
+**Clientes e faturas Pix (novo):** cadastro de clientes, corrida particular vinculada ao cliente, fatura com QR Code Pix (BR Code estático gerado a partir da chave do motorista; sem confirmação automática — o motorista marca como paga), link público `/fatura/<token>` e envio por WhatsApp (link wa.me; envio automático via YCloud fica pós-MVP). Menu do portal separado em Operação / Administração (Cadastros e Relatórios) / Conta.
+
 **Pendências em aberto:** contrato/catálogo de planos do Hub (`plan_code`) e formato real da resposta de entitlement (hoje é suposição: `active` ou `status`); acesso à Driver API da Uber (pedir em paralelo; hoje só importação de CSV); SMTP para o OTP do admin em hml/prd; página "API Tokens" do admin; chave GROQ global (cadastrar em `/admin/ia`); premissas de custo são valores estimados; parsers do Android precisam ser calibrados com ofertas reais (Uber/99); WhatsApp/IA (YCloud) pós-MVP.
 
 ## 0. Decisões já tomadas
@@ -29,7 +31,7 @@ Padrão técnico: stack SynteraHub (Next.js + Fastify + Prisma 5 + PostgreSQL, A
 ## 1. O que o DRIVH tem (inventário)
 
 - **Copiloto (Android):** overlay sobre Uber/99/inDrive/iFood com R$/km, R$/hora, lucro e veredito Boa/Atenção/Ruim.
-- **Financeiro:** dashboard (Hoje/Semana/Mês, comparativo), extrato de ganhos e gastos, jornadas, metas, custo do veículo, relatórios com insights e PDF, corrida particular (simulador e taxímetro), IA no WhatsApp.
+- **Financeiro:** dashboard (Hoje/Semana/Mês, comparativo), extrato de ganhos e gastos, metas, custo do veículo, relatórios com insights e PDF, corrida particular (simulador e taxímetro), IA no WhatsApp.
 - **Planos:** grátis + mensal/anual/vitalício, PIX na web.
 
 ## 2. Escopo do PilotoHub
@@ -48,7 +50,7 @@ Todas por dia/semana/mês/período, filtráveis por app (Uber, 99, inDrive, iFoo
 | Média do **bruto por km** do dia | ganhos brutos do dia ÷ km rodados do dia |
 | Média do **líquido por km** do dia | (ganhos − custos do dia) ÷ km rodados do dia |
 | **Preço do km por corrida** | valor da corrida ÷ km da corrida (ranking melhores/piores corridas) |
-| Bruto e líquido por **hora** | ganhos (ou líquido) ÷ horas da jornada |
+| Bruto e líquido por **hora** | ganhos (ou líquido) ÷ horas das corridas importadas |
 | Custo por km real | custos (combustível + manutenção + fixos rateados) ÷ km |
 | Lucro/margem | líquido ÷ bruto |
 | Melhor dia/horário, app que mais paga, comparativo com período anterior | agregações sobre corridas e jornadas |

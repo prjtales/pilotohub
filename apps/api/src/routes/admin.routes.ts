@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
@@ -7,8 +7,10 @@ import { AppError } from '../lib/errors';
 import { safeEqual, sha256 } from '../lib/crypto';
 import { checkLoginAttempt, clearAttempts, registerFailedAttempt } from '../services/login-attempt.service';
 
-const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 3;
+
+const signAdmin = (app: FastifyInstance) =>
+  app.jwt.sign({ kind: 'admin', tenantId: 'ADMIN', userId: randomUUID(), role: 'super-admin' }, { expiresIn: '24h' });
 
 export async function adminRoutes(app: FastifyInstance) {
   const authLimit = { config: { rateLimit: { max: env.AUTH_RATE_LIMIT_MAX, timeWindow: '1 minute' } } };
@@ -31,18 +33,13 @@ export async function adminRoutes(app: FastifyInstance) {
     }
     await clearAttempts(identifier);
 
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    const row = await prisma.adminOtp.create({
-      data: { codeHash: sha256(code), expiresAt: new Date(Date.now() + OTP_TTL_MS) },
-    });
+    // dev: o OTP nao e exigido (sem SMTP); o token estatico ja autentica. hml/prd mantem as 2 etapas.
     if (env.APP_ENV === 'dev') {
-      // dev: sem SMTP, o codigo vai para o log do servidor (a 2a etapa continua obrigatoria)
-      app.log.warn(`[ADMIN OTP] codigo ${code} (valido por 5 min) para ${env.ADMIN_OTP_EMAIL || 'admin'}`);
-    } else {
-      // hml/prd: envio por e-mail (SMTP) — sem SMTP configurado nao ha como entregar o OTP
-      throw new AppError(503, 'OTP_DELIVERY_UNAVAILABLE', 'Envio de OTP por e-mail ainda não configurado (SMTP).');
+      return { token: signAdmin(app), otpRequired: false };
     }
-    return { challengeId: row.id, otpRequired: true };
+
+    // hml/prd: o OTP seria enviado por e-mail (SMTP), ainda nao configurado — nao ha como entregar o codigo
+    throw new AppError(503, 'OTP_DELIVERY_UNAVAILABLE', 'Envio de OTP por e-mail ainda não configurado (SMTP).');
   });
 
   // Etapa 2 — OTP de 6 digitos (5 min, 3 tentativas)
@@ -57,11 +54,7 @@ export async function adminRoutes(app: FastifyInstance) {
       throw new AppError(401, 'OTP_INVALID', 'Código incorreto.', { remainingAttempts: OTP_MAX_ATTEMPTS - row.attempts - 1 });
     }
     await prisma.adminOtp.update({ where: { id: row.id }, data: { usedAt: new Date() } });
-    const token = app.jwt.sign(
-      { kind: 'admin', tenantId: 'ADMIN', userId: randomUUID(), role: 'super-admin' },
-      { expiresIn: '24h' },
-    );
-    return { token };
+    return { token: signAdmin(app) };
   });
 
   const admin = { preHandler: [app.authenticateAdmin] };
